@@ -8,6 +8,23 @@ Islands:
 - `options/` — CC SABR desk core: SABR surface + mispricing, LPPL bubble detector + bubble-aware CC strategy, info-theoretic Kelly sizer, HeatNet + MDL pricers, gamma/delta risk tools, put-debit-spread hedge recommender.
 - `research/` — FTTF Fourier/KK neuroevolution (JAX) + theory notes.
 
-All 38 vendored .py files pass py_compile. Most modules still carry yfinance/OpenBB entry-point tails — the port task is swapping those for Massive `/v3` + the `E:\lpf_data\history` parquet cache. Keep outputs in date-stamped dirs (`outputs/YYYY-MM-DD/`) to match lpf conventions.
+## Runners (live-tested 2026-11-26, use the lpf_pipeline venv from E:\lpf_warp)
+```
+E:\lpf_pipeline\.venv\Scripts\python.exe run_options_desk.py MU SMH
+E:\lpf_pipeline\.venv\Scripts\python.exe run_network_scan.py SPY QQQ SMH MU NVDA AMD
+E:\lpf_pipeline\.venv\Scripts\python.exe run_warp_probe.py MU SPY
+E:\lpf_pipeline\.venv\Scripts\python.exe research/multi_scale_fourier_memory.py
+```
+Outputs land in date-stamped dirs (`outputs/YYYY-MM-DD/<island>/`). TE/MI/rolling-MST CSVs cached for resume.
 
-Status: VENDORED, not yet adapted. Port order in the crossref doc.
+## Data adapter
+`warp_io.py` — E:\lpf_data\history parquet cache + Massive `/v3/snapshot/options` (Bearer auth,
+cursor pagination, nested details/day schema, vwap-as-mid, no bid/ask). `MASSIVE_API_KEY` from env
+or `~/.hermes/.env`. `shims/` replaces the original apps' yfinance helpers and run_utils.
+
+## Notes
+- SABR fit unit-scaled (F=1, K=K/S): alpha ~ F^(1−β); vendored bounds 0.01–3.0 assume ~$100 stocks.
+- Chain prices are prior-session vwap/close — run after pipeline ingest for freshest spot.
+- Open bug: Bakry–Émery analyser raises `'hess_f'` (KK warp parameter + CDTW matcher work).
+
+Status: ADAPTED & LIVE on all four islands (2026-11-26).
