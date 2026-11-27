@@ -30,11 +30,19 @@ def probe(ticker: str) -> dict:
 
     try:
         be = BakryEmeryWarpAnalyzer(ticker, recent, m_dimension=1.0)
-        ricci = be.calculate_bakry_emery_ricci(window=50)
+        be.calculate_weight_function(window=50)
+        be.calculate_bakry_emery_ricci(window=50)
+        be.weighted_null_energy_condition()
+        be.detect_marginally_trapped_surfaces(threshold=0.01)
+        be.stability_operator_eigenvalue(window=20)
+        ricci = be.df
+        _ric = ricci["Ric_f_m"].dropna() if "Ric_f_m" in ricci.columns else ricci.dropna().iloc[:, 0]
         out["bakry_emery"] = {
-            "ricci_latest": float(ricci.dropna().iloc[-1]) if hasattr(ricci, "dropna") and len(ricci.dropna()) else str(ricci)[:200],
-            "singularity_risk": str(be.singularity_formation_risk())[:300],
-            "marginally_trapped": str(be.detect_marginally_trapped_surfaces(threshold=0.01))[:300],
+            "ricci_latest": float(_ric.iloc[-1]) if len(_ric) else None,
+            "singularity_risk": be.singularity_formation_risk(),
+            "null_energy_violation": float(be.df["Null_Energy_Violation"].iloc[-1]),
+            "marginally_trapped": bool(be.df["Marginally_Trapped"].iloc[-1]),
+            "stability_eigenvalue": float(be.df["Stability_Eigenvalue"].iloc[-1]),
         }
     except Exception as e:
         out["bakry_emery"] = {"error": str(e)[:250]}
