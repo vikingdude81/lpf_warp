@@ -14,6 +14,11 @@ E:\lpf_pipeline\.venv\Scripts\python.exe run_options_desk.py MU SMH
 E:\lpf_pipeline\.venv\Scripts\python.exe run_network_scan.py SPY QQQ SMH MU NVDA AMD
 E:\lpf_pipeline\.venv\Scripts\python.exe run_warp_probe.py MU SPY
 E:\lpf_pipeline\.venv\Scripts\python.exe research/multi_scale_fourier_memory.py
+E:\lpf_pipeline\.venv\Scripts\python.exe run_bearer_probes.py
+E:\lpf_pipeline\.venv\Scripts\python.exe run_chaos_scan.py
+E:\lpf_pipeline\.venv\Scripts\python.exe run_fttf_market.py MU SMH NVDA SPY QQQ IWM
+X99 research lane: ~/research/lpf_warp_research + warpvenv (uv, JAX CPU);
+pre-registered bearer experiment: research/run_fttf_bearer.py
 ```
 Outputs land in date-stamped dirs (`outputs/YYYY-MM-DD/<island>/`). TE/MI/rolling-MST CSVs cached for resume.
 
@@ -25,6 +30,8 @@ or `~/.hermes/.env`. `shims/` replaces the original apps' yfinance helpers and r
 ## Notes
 - SABR fit unit-scaled (F=1, K=K/S): alpha ~ F^(1−β); vendored bounds 0.01–3.0 assume ~$100 stocks.
 - Chain prices are prior-session vwap/close — run after pipeline ingest for freshest spot.
-- Open bug: Bakry–Émery analyser raises `'hess_f'` (KK warp parameter + CDTW matcher work).
+- Bakry–Émery fixed: order-dependent chain weight→ricci→null→trapped→stability→singularity.
+- `active_inference.py` has a script tail — import from `networks/active_inference_lib.py`.
+- FTTF market finding: no linear spectral repair operator beats naive on real returns (2026-11-26 probe).
 
-Status: ADAPTED & LIVE on all four islands (2026-11-26).
+Status: ADAPTED & LIVE on all four islands + bearer/chaos/FTTF probes (2026-11-26).
