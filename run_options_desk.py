@@ -127,11 +127,26 @@ def analyze_ticker(ticker: str, out_dir: Path) -> dict:
     cands.sort(key=lambda c: c["debit"] / max(c["max_loss"], 1e-9), reverse=True)
     rep["put_spreads"] = cands[:8]
 
+    # ---- DSI cross-veto (FTTF gauge, 2026-11-26 backtest: disagree episodes
+    # underperformed consensus 4/4 tickers; DAMPEN only, never BLOCK) ----
+    try:
+        from run_dsi_lppl_gauge import dsi_windows
+        _lp = np.log(warp_io.load_close(ticker).astype(float).values)
+        _ends, _st = dsi_windows(_lp)
+        _z = float((_st[-1] - _st.mean()) / max(_st.std(), 1e-9))
+        _b = rep.get("bubble", {})
+        if _b.get("crash_prob", 0) >= 0.5 and _z < 0:
+            rep["bubble_veto"] = {"verdict": "CURVATURE-ONLY", "dsi_z": round(_z, 2),
+                                  "effect": "kelly sizing dampened 0.5x"}
+    except Exception as e:
+        rep["bubble_veto"] = {"error": str(e)[:120]}
+
     # ---- Kelly sizing on best candidate (capital placeholder) ----
     if cands:
         c = cands[0]
         try:
-            sizer = KellyPositionSizer(total_capital=10_000, safety_fraction=0.5,
+            _cap = 5_000 if "bubble_veto" in rep and rep["bubble_veto"].get("verdict") else 10_000
+            sizer = KellyPositionSizer(total_capital=_cap, safety_fraction=0.5,
                                        max_position_pct=0.10)
             # success prob for a protective put spread = P(stock below long strike)
             k = sizer.size_debit_spread(ticker, S, c["long"], c["short"],
@@ -156,6 +171,9 @@ def main():
             b = r.get("bubble", {})
             md.append(f"## {t} (spot {r.get('spot')})")
             md.append(f"- Bubble regime: **{b.get('regime')}** crash_prob={b.get('crash_prob')} conf={b.get('confidence')}")
+            v = r.get("bubble_veto", {})
+            if v.get("verdict"):
+                md.append(f"- DSI veto: **{v['verdict']}** (dsi_z {v['dsi_z']}) — {v['effect']}")
             if r.get("sabr"):
                 best = next((s for s in r["sabr"] if "alpha" in s), None)
                 if best:
