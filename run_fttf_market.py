@@ -28,7 +28,7 @@ import warp_io
 
 DEFAULT = ["MU", "SMH", "NVDA", "SPY", "DIA", "IWM"]
 N = 128
-STRIDE = 16
+STRIDE = 8
 BANDS = {
     "low":  (1, N // 8),          # 1..16 of positive spectrum
     "mid":  (N // 4, 3 * N // 4), # 32..96
@@ -59,16 +59,45 @@ def windows(series: np.ndarray) -> list[np.ndarray]:
     return out
 
 
-def ridge_repair(train: list[np.ndarray], band: str, lam: float = 1.0):
-    """Fit complex-linear repair map damaged->full on train windows."""
+def ridge_repair(train: list[np.ndarray], band: str):
+    """Fit complex-linear repair map damaged->full; pick lam by inner split."""
+    inner = max(len(train) // 4, 3)
+    fit_w, val_w = train[:-inner], train[-inner:]
+
+    def make(W, lam):
+        X, Y = [], []
+        for w in fit_w:
+            f = np.fft.fft(w)
+            dm = damage_band(f, band)
+            X.append(np.concatenate([dm.real, dm.imag]))
+            Y.append(np.concatenate([f.real, f.imag]))
+        X, Y = np.array(X), np.array(Y)
+        lam_eff = lam * np.trace(X.T @ X) / X.shape[1]
+        return np.linalg.solve(X.T @ X + lam_eff * np.eye(X.shape[1]), X.T @ Y)
+
+    best_lam, best_err, W = 1e-3, np.inf, None
+    for lam in (1e-3, 1e-2, 1e-1, 1.0, 10.0):
+        Wl = make(None, lam)
+        errs = []
+        for w in val_w:
+            f = np.fft.fft(w)
+            dm = damage_band(f, band)
+            vec = np.concatenate([dm.real, dm.imag]) @ Wl.T
+            rec = np.fft.ifft(vec[:len(f)] + 1j * vec[len(f):]).real
+            errs.append(rel_err(rec, w))
+        if np.mean(errs) < best_err:
+            best_lam, best_err, W = lam, float(np.mean(errs)), Wl
+    # refit on full train with chosen lam
     X, Y = [], []
     for w in train:
         f = np.fft.fft(w)
-        X.append(np.concatenate([damage_band(f, band).real, damage_band(f, band).imag]))
+        dm = damage_band(f, band)
+        X.append(np.concatenate([dm.real, dm.imag]))
         Y.append(np.concatenate([f.real, f.imag]))
     X, Y = np.array(X), np.array(Y)
-    XtX = X.T @ X + lam * np.eye(X.shape[1])
-    return np.linalg.solve(XtX, X.T @ Y)
+    lam_eff = best_lam * np.trace(X.T @ X) / X.shape[1]
+    W = np.linalg.solve(X.T @ X + lam_eff * np.eye(X.shape[1]), X.T @ Y)
+    return W, best_lam
 
 
 def rel_err(a: np.ndarray, b: np.ndarray) -> float:
@@ -85,7 +114,7 @@ def probe(ticker: str) -> dict:
     train, test = ws[:split], ws[split:]
     res = {"ticker": ticker, "windows": len(ws), "bands": {}}
     for band in ("low", "mid", "high"):
-        W = ridge_repair(train, band)
+        W, lam_used = ridge_repair(train, band)
         errs_n, errs_r = [], []
         for w in test:
             f = np.fft.fft(w)
