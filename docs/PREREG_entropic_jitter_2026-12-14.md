@@ -94,3 +94,29 @@ is coarse. Descriptive only; any confirmatory version needs finer polling
 
 **Artifacts:** gcpu worktree `experiments/swarm4_jitter.py` (AMEND-0 corrected),
 `docs/a2d3-patch03-evidence/jitter-wsl.jsonl` (242 lines).
+
+## REVIEW ADDENDUM (round-6 methodology review, archived docs/reviews/gcpu-round6-jitter-2026-12-14.md)
+
+Erratum (my earlier digests misdescribed the treatment): arrival offsets are **seeded
+Python PRNG exponential** draws (`random.Random(4100+round).expovariate(1/mean)`) —
+NOT QRNG-uniform. The executed experiment is a randomized-timing (PRNG) jitter test;
+no physical-entropy claim is supportable from these artifacts at all. Additional
+harness facts accepted into the record (all verified): `exact` is substring
+containment of the expected number, not output equality; timing is wall-clock
+`time.time()` with latency timing starting after the POST returns (POST time omitted
+from dispatch-to-completion); arms always run in fixed order (burst first) —
+arm-order confound unaddressed in this design.
+
+Amended formal status per review: makespan outcome NOT SUPPORTED (kept);
+service-latency/entropy mechanism UNTESTED by the registered metric; formal run
+VOID under the literal gate rule (the confirmatory-only reading was a disclosed
+deviation that does not retroactively satisfy the rule). AMEND-0 rerun on the same
+design-registered seeds accepted as hygiene by the reviewer (voided run does not
+spend the seed namespace).
+
+v2 requirements if ever run (pre-register before any execution): fresh frozen seed
+namespace; primary = round-level mean queue wait (server-side
+execution_start − accepted/enqueued) or last-dispatch→last-completion fallback with
+≤0.1 s polling + monotonic clock; counterbalanced arm order; correctness gate
+enforced by harness (parsed output equality); any entropy claim needs a
+QRNG-offsets vs arrival-matched PRNG control.
